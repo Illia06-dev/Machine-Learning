@@ -1,8 +1,10 @@
 import argparse
 import copy
 import os
+import platform
 import random
 import time
+from importlib.metadata import version
 
 import matplotlib
 matplotlib.use("Agg")
@@ -570,6 +572,15 @@ def cmd_export(cfg):
     print(f"{len(runs)} runs -> results/mlflow_runs.csv")
 
 
+def print_versions():
+    os.makedirs("results", exist_ok=True)
+    lines = [f"python=={platform.python_version()}"]
+    lines += [f"{p}=={version(p)}" for p in ["torch", "torchvision", "numpy", "pandas", "matplotlib", "mlflow", "PyYAML"]]
+    with open("results/versions.txt", "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
 # ===== CLI =====
 COMMANDS = {"train": cmd_train, "profile": cmd_profile, "workers": cmd_workers, "batch": cmd_batch,
             "sched": cmd_sched, "accum": cmd_accum, "resume": cmd_resume, "export": cmd_export}
@@ -580,4 +591,5 @@ if __name__ == "__main__":
     p.add_argument("--config", default="src/config.yaml")
     p.add_argument("--set", nargs="*", default=[])
     args = p.parse_args()
+    print_versions()
     COMMANDS[args.command](load_config(args.config, args.set))

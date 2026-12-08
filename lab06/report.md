@@ -8,7 +8,25 @@ All code is in a single file `src/lab06.py`. All settings are in `src/config.yam
 
 ---
 
-## 1. Reproducible YAML-driven pipeline
+## 1. Goal
+Turn the best Lab 3 model into a reproducible, YAML-driven training pipeline with checkpoints and MLflow tracking,
+profile where the training time goes, study the effect of `num_workers`, batch size, LR schedules, optimizers and
+gradient accumulation, check that interrupted training can be resumed, and prepare the individual project proposal.
+
+## 2. Method
+- **Pipeline:** one script `src/lab06.py` with sub-commands (`train`, `profile`, `workers`, `batch`, `sched`, `accum`,
+  `resume`, `export`), all settings in one YAML config `src/config.yaml`, overridable with `--set key=value`.
+  Seed 42 for python / numpy / torch / cuda. Checkpoint every epoch. MLflow logs params, metrics and artifacts.
+- **Profiling:** one epoch under `torch.profiler`, each phase of the training step wrapped in `record_function`.
+- **Studies:** `num_workers` ∈ {0, 1, 2, 4, 8}; batch size ∈ {32, 64, 128, 256, 512} for 5 epochs with linearly
+  scaled LR; StepLR / CosineAnnealingLR / ReduceLROnPlateau × SGD+momentum / Adam for 10 epochs each.
+- **Gradient accumulation:** batch 64 × 4 accumulation steps vs batch 256, same seed and data order.
+- **Recovery:** training stopped after epoch 3, resumed from `last.pt`, compared with an uninterrupted run.
+- Library versions: `results/versions.txt`.
+
+## 3. Results
+
+### Task 1. Reproducible YAML-driven pipeline
 - **Single config object:** every setting (data, model, optimizer, scheduler, checkpoints, MLflow) lives in
   `src/config.yaml`. Any field can be overridden from the command line, e.g. `--set train.epochs=5 data.batch_size=64`.
 - **Reproducibility:** fixed `seed` for python / numpy / torch / cuda, `cudnn.deterministic=True`, a seeded
@@ -18,7 +36,7 @@ All code is in a single file `src/lab06.py`. All settings are in `src/config.yam
 - **MLflow:** logs **params** (whole flattened config + device + number of parameters), **metrics** per epoch
   (train/val loss and accuracy, lr, samples/s, epoch time, peak memory) and **artifacts** (config.yaml,
   history.csv, best.pt).
-- Evidence: `results/mlflow_runs.csv` (24 runs), screenshots `results/mlflow_runs.png`, `results/mlflow_charts.png`.
+- Evidence: `results/mlflow_runs.csv` (22 runs), screenshots `results/mlflow_runs.png`, `results/mlflow_charts.png`.
 
 Baseline run: SGD (momentum 0.9, lr 0.05, wd 5e-4), CosineAnnealingLR, batch 128, 10 epochs.
 
@@ -28,7 +46,7 @@ Baseline run: SGD (momentum 0.9, lr 0.05, wd 5e-4), CosineAnnealingLR, batch 128
 
 ---
 
-## 2. Profiling one epoch (torch.profiler)
+### Task 2. Profiling one epoch (torch.profiler)
 Setup: batch 128, num_workers = 2, CPU. Each phase of the training step was wrapped in `record_function(...)`,
 and the per-phase time was taken from `prof.key_averages()`.
 Files: `results/profile/profile_breakdown.csv`, `results/profile/profiler_top_ops.txt`, `results/profile/trace.json`.
@@ -48,7 +66,7 @@ Data loading takes only 7% with 2 workers, so it is not the bottleneck.
 
 ---
 
-## 3. num_workers study
+### Task 3. num_workers study
 ![](results/workers/workers.png)
 
 | num_workers | DataLoader only, samples/s | Full training, samples/s | Epoch time, s |
@@ -76,7 +94,7 @@ Data loading takes only 7% with 2 workers, so it is not the bottleneck.
 
 ---
 
-## 4. Batch-size study (5 epochs, lr scaled linearly: lr = 0.05·bs/128)
+### Task 4. Batch-size study (5 epochs, lr scaled linearly: lr = 0.05·bs/128)
 ![](results/batch/batch_study.png)
 
 | Batch | LR | Throughput, samples/s | Peak memory, MB | Val acc after 5 ep |
@@ -104,7 +122,7 @@ GPU, the optimum would shift towards larger batches.
 
 ---
 
-## 5. LR schedules and optimizers (10-epoch budget)
+### Task 5. LR schedules and optimizers (10-epoch budget)
 ![](results/sched_opt/sched_opt.png)
 
 | Optimizer | Scheduler | LR0 | Final val acc | Best val acc | Final train loss | Total time, s |
@@ -134,7 +152,7 @@ laptop load. **Chosen setup:** SGD + momentum + CosineAnnealingLR.
 
 ---
 
-## 6. Gradient accumulation (batch 64 × 4 vs batch 256)
+### Task 6. Gradient accumulation (batch 64 × 4 vs batch 256)
 ![](results/accum/accum.png)
 
 Both runs: lr 0.1 (0.05·256/128), CosineAnnealingLR, 5 epochs, same seed and the same shuffling order.
@@ -164,7 +182,7 @@ the main benefit of accumulation is lower activation memory for the same effecti
 
 ---
 
-## 7. Checkpoint recovery
+### Task 7. Checkpoint recovery
 ![](results/resume/resume.png)
 
 Training (6 epochs, cosine) was stopped after epoch 3 (`train.stop_after_epoch=3`) and resumed from
@@ -190,8 +208,22 @@ DataLoader worker processes being re-created. They are within normal run-to-run 
 
 ---
 
-## 8. Individual project proposal
+### Task 8. Individual project proposal
 See `../project/README.md`.
+
+---
+
+## 4. Conclusions
+1. **Training on this laptop is compute-bound.** Forward + backward take about 92% of an epoch and data loading only
+   7%. Because of that, more than 2 DataLoader workers gives no gain (8 workers is even 8% slower), and larger batches
+   do not raise throughput on the CPU; batch 32–64 was both the fastest and the most accurate.
+2. **The LR schedule matters more than the optimizer.** With CosineAnnealingLR both SGD+momentum and Adam reach the
+   same 0.937 validation accuracy in 10 epochs, while StepLR with step 3 decays the LR too early and stops at
+   ~0.933. Adam converges faster at the start but overfits slightly more.
+3. **The pipeline is reproducible and robust to interruption.** Gradient accumulation 64 × 4 gives practically the
+   same curves as batch 256 (train loss within 0.0016), and training resumed after epoch 3 continues the same LR
+   schedule and curves (val accuracy within 0.5 pp of the uninterrupted run), because the model, optimizer,
+   scheduler and RNG states are all saved in the checkpoint.
 
 ---
 
