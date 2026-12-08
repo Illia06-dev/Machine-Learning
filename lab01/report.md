@@ -32,12 +32,12 @@ The goal of this laboratory work is to set up a reproducible isolated Python env
 
 | Model | Cloud | Edge | Mobile | TinyML | Justification |
 |---|---|---|---|---|---|
-| **Logistic Regression** | Fit | Fit | Partial / Fit* | Exceeded (RAM) | Fits comfortably in Cloud and Edge budgets. Meets Mobile latency (0.05 ms $\le$ 20 ms) and size (1.03 KB $\le$ 10 MB), though standard Python runtime RSS baseline exceeds pure mobile sandbox without lightweight C runtime compilation. In TinyML, storage fits (1.03 KB $\le$ 100 KB), but process RAM exceeds the 256 KB limit. |
-| **Random Forest** | Fit | Fit | Partial / Fit* | Exceeded (Size & RAM) | Fits Cloud and Edge budgets with ease. Meets Mobile latency (1.99 ms $\le$ 20 ms) and storage (0.28 MB $\le$ 10 MB). Exceeds TinyML memory ($\le$ 256 KB) and storage ($\le$ 100 KB vs 284 KB). |
+| **Logistic Regression** | Fit | Fit | Exceeded (RAM) | Exceeded (RAM) | Peak RAM 269 MB is within the Edge range (256–1024 MB); Cloud has ≥ 1 GB. Latency (0.05 ms) and size (1.03 KB) fit every tier, including Mobile (≤ 20 ms, ≤ 10 MB) and TinyML (≤ 10 ms, ≤ 100 KB). The measured process RAM (269 MB) is above the Mobile limit (256 MB) and far above TinyML (256 KB). |
+| **Random Forest** | Fit | Fit | Exceeded (RAM) | Exceeded (Size & RAM) | Peak RAM 270–271 MB is within the Edge range; Cloud has ≥ 1 GB. Latency (1.99 ms) and size (284 KB) fit Mobile, but RAM (271 MB) is above the 256 MB Mobile limit. For TinyML both the size (284 KB > 100 KB) and RAM exceed the budget. |
 
-*\*Note: In mobile and embedded environments, raw Python runtime overhead dominates baseline RAM; compiled C/ONNX runtimes easily satisfy the sub-10 MB mobile budget for both models.*
+*Note: the measured RAM is the RSS of the whole Python process (interpreter + NumPy + scikit-learn), not of the model itself. Both models are tiny, so on Mobile they would fit if exported to a lightweight runtime instead of a full Python process; with the measured numbers they do not.*
 
 ## 4. Conclusions
 1. Logistic Regression achieved slightly higher classification accuracy (0.9415 vs 0.9357) on the Breast Cancer dataset while having an inference latency approximately 40 times lower than Random Forest (0.049 ms vs 1.987 ms).
 2. The serialized storage footprint differs by over two orders of magnitude: Logistic Regression requires only ~1 KB of storage, whereas the 100-tree ensemble of Random Forest requires ~284 KB.
-3. Both models easily satisfy latency and size requirements for Cloud, Edge, and Mobile tiers. However, neither model can be deployed out-of-the-box onto TinyML targets in standard Python due to system RAM overhead, and Random Forest additionally exceeds the TinyML model storage cap (284 KB > 100 KB).
+3. With the measured numbers both models fit only Cloud and Edge. Latency and model size are far below the Mobile budget, but the peak RAM of the Python process (269–271 MB) is just above the 256 MB Mobile limit, so memory, not the model, is the limiting factor. TinyML is out of reach for both (RAM), and Random Forest also exceeds the 100 KB size cap (284 KB).
