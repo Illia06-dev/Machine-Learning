@@ -1,7 +1,10 @@
 import hashlib
 import json
 import logging
+import platform
+import random
 import sys
+from importlib.metadata import version
 from pathlib import Path
 import joblib
 import numpy as np
@@ -330,7 +333,17 @@ CC BY 4.0 (UCI Machine Learning Repository).
     log.info("[7] Saved results/data_card.md")
 
 
+def print_versions():
+    lines = [f"python=={platform.python_version()}"]
+    lines += [f"{p}=={version(p)}" for p in ["numpy", "pandas", "scikit-learn", "joblib", "PyYAML"]]
+    (RESULTS / "versions.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+
+
 def main():
+    random.seed(SEED)
+    np.random.seed(SEED)
+    print_versions()
     raw = ingest()
     df = to_schema_frame(raw)
     validate(df)
