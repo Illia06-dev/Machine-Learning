@@ -1,0 +1,5 @@
+python==3.11.9
+torch==2.15.0
+numpy==2.4.6
+scikit-learn==1.9.1
+matplotlib==3.11.2

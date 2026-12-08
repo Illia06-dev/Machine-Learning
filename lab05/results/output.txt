@@ -1,19 +1,24 @@
+python==3.11.9
+torch==2.15.0
+numpy==2.4.6
+scikit-learn==1.9.1
+matplotlib==3.11.2
 === Task 4: gradient check ===
-forward:  ours=4.5114164911  torch=4.5114164911
-d/da ours : [-0.843095, 2.701901, 0.979798, -0.208472, 0.325869]
-d/da torch: [-0.843095, 2.701901, 0.979798, -0.208472, 0.325869]
-d/db ours : [3.054519, 2.455852, 0.395673, -2.147551, 0.044063]
-d/db torch: [3.054519, 2.455852, 0.395673, -2.147551, 0.044063]
-d/dc ours : [2.217135, 2.380122, -1.245375, 2.22698, 0.977035]
-d/dc torch: [2.217135, 2.380122, -1.245375, 2.22698, 0.977035]
+forward:  ours=11.5854099160  torch=11.5854099160
+d/da ours : [-1.033709, -9.283913, 1.345025, 0.536472, 4.436807]
+d/da torch: [-1.033709, -9.283913, 1.345025, 0.536472, 4.436807]
+d/db ours : [-0.81566, 11.244234, 0.732558, 1.901808, -2.231329]
+d/db torch: [-0.81566, 11.244234, 0.732558, 1.901808, -2.231329]
+d/dc ours : [-1.462524, -5.918152, -0.814059, -1.71774, -2.358986]
+d/dc torch: [-1.462524, -5.918152, -0.814059, -1.71774, -2.358986]
 max |ours - torch|     = 0.000e+00
-max |ours - numerical| = 3.757e-10
+max |ours - numerical| = 2.023e-09
 PASSED: both differences < 1e-6
 
 === Task 5: make_moons 2-8-1 ===
-Engine : median 9.027 s | final loss 0.2577 | acc 0.88
-PyTorch: median 0.028 s | final loss 0.2504 | acc 0.89
-PyTorch is 320.1x faster
+Engine : median 160.989 s | final loss 0.2307 | acc 0.89
+PyTorch: median 0.047 s | final loss 0.2466 | acc 0.88
+PyTorch is 3401.3x faster
 
 === Task 6: autograd graph (grad_fn) ===
 SumBackward0
@@ -43,18 +48,18 @@ graph():
     return _4
 === eager vs compiled (after warm-up) ===
 torch.compile unavailable (InductorError) -> only jit.trace
-batch     8: eager 0.047 ms | jit.trace 0.039 ms
-batch   512: eager 0.311 ms | jit.trace 0.323 ms
-batch  8192: eager 4.512 ms | jit.trace 4.668 ms
+batch     8: eager 0.061 ms | jit.trace 0.061 ms
+batch   512: eager 0.339 ms | jit.trace 0.362 ms
+batch  8192: eager 9.287 ms | jit.trace 9.452 ms
 
 === tensor inspection ===
 a                    shape=(4096, 4096) dtype=torch.float32 stride=(4096, 1) contiguous=True same_storage=True
 a.t()                shape=(4096, 4096) dtype=torch.float32 stride=(1, 4096) contiguous=False same_storage=True
 a.t().contiguous()   shape=(4096, 4096) dtype=torch.float32 stride=(4096, 1) contiguous=True same_storage=False
-a + 1        (contiguous)     : 10.11 ms
-a.t() + 1    (non-contiguous) : 10.39 ms
-sum(dim=1)   (contiguous)     : 3.17 ms
-sum(dim=1)   (non-contiguous) : 6.93 ms
-.contiguous() copy            : 26.01 ms
-a + a.t().contiguous()        : 13.13 ms
-a + a.t()    (mixed layouts)  : 64.76 ms
+a + 1        (contiguous)     : 11.83 ms
+a.t() + 1    (non-contiguous) : 11.79 ms
+sum(dim=1)   (contiguous)     : 4.19 ms
+sum(dim=1)   (non-contiguous) : 13.42 ms
+.contiguous() copy            : 38.06 ms
+a + a.t().contiguous()        : 16.19 ms
+a + a.t()    (mixed layouts)  : 94.56 ms

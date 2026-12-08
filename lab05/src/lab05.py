@@ -1,10 +1,12 @@
 import json
 import math
 import os
+import platform
 import random
 import statistics
 import time
 import warnings
+from importlib.metadata import version
 
 import matplotlib
 matplotlib.use("Agg")
@@ -19,6 +21,14 @@ RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "result
 os.makedirs(RESULTS, exist_ok=True)
 
 lines = []
+SEED = 42
+
+
+def set_seed(seed=SEED):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
 
 
 def log(s=""):
@@ -148,7 +158,7 @@ def vsum(values):
 def gradient_check():
     log("=== Task 4: gradient check ===")
     N = 5
-    random.seed(0)
+    set_seed()
     a_data = [random.uniform(-2, 2) for _ in range(N)]
     b_data = [random.uniform(-2, 2) for _ in range(N)]
     c_data = [random.uniform(-2, 2) for _ in range(N)]
@@ -202,9 +212,9 @@ def gradient_check():
                    "ours": g_ours, "torch": g_torch, "numerical": g_num}, fh, indent=2)
 
 
-N_SAMPLES, EPOCHS, LR, RUNS = 100, 100, 0.5, 5
+N_SAMPLES, EPOCHS, LR, RUNS = 1000, 100, 0.5, 5
 EPS = 1e-7
-X, y = make_moons(n_samples=N_SAMPLES, noise=0.1, random_state=0)
+X, y = make_moons(n_samples=N_SAMPLES, noise=0.1, random_state=SEED)
 
 
 class Neuron:
@@ -234,8 +244,8 @@ class MLP:
         return [p for n in self.hidden for p in n.parameters()] + self.out.parameters()
 
 
-def train_engine(seed):
-    random.seed(seed)
+def train_engine():
+    set_seed()
     model = MLP()
     losses = []
     for _ in range(EPOCHS):
@@ -253,8 +263,8 @@ def train_engine(seed):
     return losses, acc
 
 
-def train_torch(seed):
-    torch.manual_seed(seed)
+def train_torch():
+    set_seed()
     model = torch.nn.Sequential(torch.nn.Linear(2, 8), torch.nn.ReLU(),
                                 torch.nn.Linear(8, 1), torch.nn.Sigmoid())
     opt = torch.optim.SGD(model.parameters(), lr=LR)
@@ -274,10 +284,11 @@ def train_torch(seed):
 
 
 def bench(fn):
+    fn()
     times, last = [], None
-    for run in range(RUNS):
+    for _ in range(RUNS):
         t0 = time.perf_counter()
-        last = fn(seed=run)
+        last = fn()
         times.append(time.perf_counter() - t0)
     return times, last
 
@@ -333,7 +344,7 @@ def walk(fn, depth=0, seen=None):
 
 
 def torch_inspect():
-    torch.manual_seed(0)
+    set_seed()
     model = torch.nn.Sequential(torch.nn.Linear(64, 256), torch.nn.ReLU(),
                                 torch.nn.Linear(256, 256), torch.nn.ReLU(),
                                 torch.nn.Linear(256, 1)).eval()
@@ -402,7 +413,16 @@ def torch_inspect():
         json.dump(res, fh, indent=2)
 
 
+def print_versions():
+    log(f"python=={platform.python_version()}")
+    for pkg in ["torch", "numpy", "scikit-learn", "matplotlib"]:
+        log(f"{pkg}=={version(pkg)}")
+    with open(os.path.join(RESULTS, "versions.txt"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
+    print_versions()
     gradient_check()
     train_moons()
     torch_inspect()
